@@ -1,6 +1,7 @@
-from database_config import database
 from fastapi import FastAPI
+from database_config import database
 from contextlib import asynccontextmanager
+from apis.routes.auth import auth_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -11,6 +12,7 @@ async def lifespan(app: FastAPI):
         await database.disconnect()
 
 app = FastAPI(lifespan = lifespan)
+app.include_router(auth_router, prefix = "/auth")
 
 @app.get("/health")
 async def health():

@@ -1,26 +1,28 @@
+from typing import Annotated
 from typing_extensions import Literal
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
 Diet = Literal["veg", "nonveg", "jain", "eggetarian"]
 Allergen = Literal["egg", "soy", "tree_nut", "gluten", "shellfish", "peanut", "dairy"]
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 class ProfileBase(BaseModel):
     diet: Diet
-    allergens: list[Allergen]
+    allergens: list[Allergen] = []
     city: str
 
-class ProfileUpdate(BaseModel):
+class ProfileUpdate(ProfileBase):
     name: str
     address: str
     budget: int = Field(gt = 0)
 
 class SignupModel(ProfileUpdate):
-    email: EmailStr
+    email: Email
     password: str = Field(min_length = 8, max_length = 128)
 
 class EvalTokenRequest(ProfileBase):
     budget: int = Field(gt = 0)
 
 class LoginModel(BaseModel):
-    email: EmailStr
+    email: Email
     password: str
