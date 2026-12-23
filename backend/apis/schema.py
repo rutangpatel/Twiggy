@@ -10,7 +10,7 @@ Email = Annotated[EmailStr, AfterValidator(str.lower)]
 class ProfileBase(BaseModel):
     diet: Diet
     allergens: list[Allergen]
-    city: list[Cities]
+    city: Cities
 
 class ProfileUpdate(ProfileBase):
     name: str
@@ -27,3 +27,7 @@ class EvalTokenRequest(ProfileBase):
 class LoginModel(BaseModel):
     email: Email
     password: str
+
+class Cart(BaseModel):
+    dish_id: str
+    quantity: int = Field(gt = 0)
