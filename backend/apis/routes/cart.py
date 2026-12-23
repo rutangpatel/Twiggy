@@ -2,7 +2,6 @@ from apis.schema import Cart
 from apis.routes.auth import get_current_user
 from database_config.database import get_pool
 from fastapi import APIRouter, Depends, HTTPException
-from datetime import datetime, timedelta, timezone
 
 cart_router = APIRouter(tags = ["cart"])
 
@@ -50,3 +49,14 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
                 RETURNING quantity", user["id"], cart.dish_id, cart.quantity
             )
     return {"dish_id": cart.dish_id, "quantity": quantity}
+
+@cart_router.get("/cart")
+async def get_cart(token = Depends(get_current_user)):
+    async with get_pool().acquire() as conn:
+        cart = await conn.fetch(
+            "SELECT c.dish_id, c.quantity FROM twiggy.cart c \
+            JOIN twiggy.users u ON \
+              u.id = c.user_id \
+            where u.email = $1", token["email"]
+        )
+    return [dict(row) for row in cart]
