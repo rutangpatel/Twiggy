@@ -4,12 +4,13 @@ from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
 Diet = Literal["veg", "nonveg", "jain", "eggetarian"]
 Allergen = Literal["egg", "soy", "tree_nut", "gluten", "shellfish", "peanut", "dairy"]
+Cities = Literal["Bengaluru" "Mumbai" "Delhi" "Hyderabad" "Pune" "Chennai"]
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
 
 class ProfileBase(BaseModel):
     diet: Diet
-    allergens: list[Allergen] = []
-    city: str
+    allergens: list[Allergen]
+    city: list[Cities]
 
 class ProfileUpdate(ProfileBase):
     name: str
