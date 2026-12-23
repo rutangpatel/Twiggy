@@ -5,12 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException
 
 cart_router = APIRouter(tags = ["cart"])
 
-@cart_router.post("/cart")
+@cart_router.post("")
 async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         async with conn.transaction():
             user = await conn.fetchrow(
-                "SELECT u.id, p.city from twiggy.users u \
+                "SELECT u.id, p.city, p.allergens, p.diet from twiggy.users u \
                 JOIN twiggy.profiles p ON \
                     u.id = p.id \
                 WHERE email = $1", token["email"]
@@ -21,7 +21,7 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
                     detail = "Could not validate user"
                 )
             restaurant = await conn.fetchrow(
-                "SELECT r.is_open, r.city from twiggy.restaurants r \
+                "SELECT r.is_open, r.city, d.allergens, d.veg_type, d.jain_friendly from twiggy.restaurants r \
                 JOIN twiggy.dishes d ON \
                   d.restaurant_id = r.id \
                 WHERE d.id = $1", cart.dish_id
@@ -41,6 +41,26 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
                     status_code = 409,
                     detail = "Restaurant is closed"
                 )
+            unsafe = set(user["allergens"]) & set(restaurant["allergens"])
+            if unsafe:
+                raise HTTPException(
+                    status_code = 409,
+                    detail = f"Dish contains your allergens: {', '.join(sorted(unsafe))}"
+                )
+
+            allowed = {
+                "veg": restaurant["veg_type"] == "veg",
+                "jain": restaurant["jain_friendly"],
+                "eggetarian": restaurant["veg_type"] in ("veg", "egg"),
+                "nonveg": True
+            }
+
+            if not allowed[user["diet"]]:
+                raise HTTPException(
+                    status_code = 409,
+                    detail = f"Dish does not match your {user['diet']} diet"
+                )
+
             quantity = await conn.fetchval(
                 "INSERT INTO twiggy.cart (user_id, dish_id, quantity) \
                 VALUES($1, $2, $3) \
@@ -50,7 +70,7 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
             )
     return {"dish_id": cart.dish_id, "quantity": quantity}
 
-@cart_router.get("/cart")
+@cart_router.get("")
 async def get_cart(token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         cart = await conn.fetch(
