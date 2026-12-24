@@ -31,3 +31,8 @@ class LoginModel(BaseModel):
 class Cart(BaseModel):
     dish_id: str
     quantity: int = Field(gt = 0)
+
+class CartDeletion(BaseModel):
+    dish_id: str
+    total_deletion: bool
+    quantity: int = Field(gt = 0)
