@@ -32,6 +32,12 @@ async def order_preview(order: Order, token = Depends(get_current_user)):
             dishes = [dict(row) for row in rows]
             total = sum(dish["quantity"] * dish["price"] for dish in dishes)
 
+            if order.max_total is not None and total > order.max_total:
+                raise HTTPException(
+                    status_code = 409,
+                    detail = f"Total ₹{total} is over your limit of {order.max_total}"
+                )
+
             await conn.execute(
                 "UPDATE twiggy.confirmation SET expires_at = now() \
                 WHERE user_id = $1 AND restaurant_id = $2 AND expires_at > now()", token["user_id"], order.restaurant_id
@@ -76,6 +82,12 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
                 raise HTTPException(
                     status_code = 409,
                     detail = "Confirmation expired, preview again"
+                )
+
+            if confirmation["total"] > 2000 and not order.confirm_above_2000:
+                raise HTTPException(
+                    status_code = 409,
+                    detail = f"Total is ₹{confirmation['total']}, above ₹2000. Ask the user to confirm again."
                 )
 
             removed = await conn.fetch(
