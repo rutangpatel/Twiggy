@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 from typing_extensions import Literal
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 
@@ -32,7 +33,8 @@ class Cart(BaseModel):
     dish_id: str
     quantity: int = Field(gt = 0)
 
-class CartDeletion(BaseModel):
-    dish_id: str
-    total_deletion: bool
-    quantity: int = Field(gt = 0)
+class Order(BaseModel):
+    restaurant_id: str
+
+class PlaceOrder(BaseModel):
+    confirmation_id: UUID
