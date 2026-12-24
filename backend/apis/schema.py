@@ -35,6 +35,8 @@ class Cart(BaseModel):
 
 class Order(BaseModel):
     restaurant_id: str
+    max_total: int | None = Field(default = None, gt = 0)
 
 class PlaceOrder(BaseModel):
     confirmation_id: UUID
+    confirm_above_2000: bool = False

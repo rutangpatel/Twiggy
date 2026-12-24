@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from apis.routes.cart import cart_router
+from apis.routes.eval import eval_router
 from apis.routes.order import order_router
 from database_config import database
 from contextlib import asynccontextmanager
@@ -14,9 +15,10 @@ async def lifespan(app: FastAPI):
         await database.disconnect()
 
 app = FastAPI(lifespan = lifespan)
-app.include_router(auth_router, prefix = "/auth")
-app.include_router(cart_router, prefix = "/cart")
-app.include_router(order_router, prefix = "/order")
+app.include_router(auth_router, prefix = "/api/auth")
+app.include_router(cart_router, prefix = "/api/cart")
+app.include_router(order_router, prefix = "/api/order")
+app.include_router(eval_router, prefix = "/api/eval")
 
 @app.get("/health")
 async def health():
