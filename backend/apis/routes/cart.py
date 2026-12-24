@@ -75,7 +75,7 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
 async def get_cart(token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         cart = await conn.fetch(
-            "SELECT r.name AS restaurant_name, c.dish_id, d.name AS dish_name, c.quantity FROM twiggy.cart c \
+            "SELECT r.id AS restaurant_id, r.name AS restaurant_name, c.dish_id, d.name AS dish_name, c.quantity FROM twiggy.cart c \
             JOIN twiggy.restaurants r ON \
               r.id = c.restaurant_id \
             JOIN twiggy.dishes d ON \
