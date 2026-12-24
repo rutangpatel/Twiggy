@@ -16,24 +16,23 @@ password_hasher = PasswordHasher()
 token_algorithm = "HS256"
 bearer = HTTPBearer()
 
-def create_access_token(email, id):
+def create_access_token(id):
     expiry_delta = timedelta(hours = 24)
     expires = datetime.now(timezone.utc) + expiry_delta
-    encode = {"email": email, "user_id": id, "exp": expires}
+    encode = {"user_id": id, "exp": expires}
     return jwt.encode(encode, algorithm = token_algorithm, key = setting.SECRET_KEY)
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
     try:
         token = credentials.credentials
         payload = jwt.decode(token, setting.SECRET_KEY, algorithms = [token_algorithm])
-        email: str = payload.get("email")
         user_id: int = payload.get("user_id")
         if user_id is None:
             raise HTTPException(
                 status_code = 401,
                 detail = "Could not validate user"
             )
-        return {"email": email, "user_id": user_id, "token": token, "exp": payload.get("exp")}
+        return {"user_id": user_id, "token": token, "exp": payload.get("exp")}
     except JWTError:
         raise HTTPException(
             status_code = 401,
@@ -59,7 +58,7 @@ async def signup(user: SignupModel):
             status_code = 409,
             detail = "Email already registered"
         )
-    return {"token": create_access_token(user.email, id)}
+    return {"token": create_access_token(id)}
 
 @auth_router.post("/login")
 async def login(user: LoginModel):
@@ -80,4 +79,4 @@ async def login(user: LoginModel):
             status_code = 401,
             detail = "Invalid email or password"
         )
-    return {"token": create_access_token(user.email, fetched_val["id"])}
+    return {"token": create_access_token(fetched_val["id"])}
