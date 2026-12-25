@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from apis.routes.auth import get_current_user
 from apis.schema import Order, PlaceOrder
 from database_config.database import get_pool
+from core.eta import travel_minutes
 
 order_router = APIRouter(tags = ["order"])
 
@@ -10,8 +11,8 @@ order_router = APIRouter(tags = ["order"])
 async def order_preview(order: Order, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         async with conn.transaction():
-            await conn.execute(
-                "SELECT id FROM twiggy.profiles WHERE id = $1 FOR UPDATE", token["user_id"]
+            budget = await conn.fetchval(
+                "SELECT budget FROM twiggy.profiles WHERE id = $1 FOR UPDATE", token["user_id"]
             )
             rows = await conn.fetch(
                 "SELECT c.dish_id, c.restaurant_id, c.quantity, d.name, d.price, \
@@ -35,8 +36,14 @@ async def order_preview(order: Order, token = Depends(get_current_user)):
             if order.max_total is not None and total > order.max_total:
                 raise HTTPException(
                     status_code = 409,
-                    detail = f"Total ₹{total} is over your limit of {order.max_total}"
+                    detail = f"Total ₹{total} is over your limit of ₹{order.max_total}"
                 )
+
+            restaurant = await conn.fetchrow(
+                "SELECT city, lat, lng FROM twiggy.restaurants WHERE id = $1", order.restaurant_id
+            )
+            prep = max(dish["prep_minutes"] for dish in dishes)
+            travel = travel_minutes(restaurant["city"], restaurant["lat"], restaurant["lng"])
 
             await conn.execute(
                 "UPDATE twiggy.confirmation SET expires_at = now() \
@@ -44,14 +51,17 @@ async def order_preview(order: Order, token = Depends(get_current_user)):
             )
 
             confirmation = await conn.fetchrow(
-                "INSERT INTO twiggy.confirmation (user_id, restaurant_id, dishes, total) \
-                VALUES($1, $2, $3, $4) RETURNING id, expires_at", token["user_id"], order.restaurant_id, json.dumps(dishes), total
+                "INSERT INTO twiggy.confirmation (user_id, restaurant_id, dishes, total, prep_minutes, travel_minutes) \
+                VALUES($1, $2, $3, $4, $5, $6) RETURNING id, expires_at", token["user_id"], order.restaurant_id, json.dumps(dishes), total, prep, travel
             )
     return {
         "confirmation_id": confirmation["id"],
         "expires_at": confirmation["expires_at"],
         "dishes": dishes,
-        "total": total
+        "total": total,
+        "eta_minutes": prep + travel,
+        "budget": budget,
+        "over_budget": total > budget
     }
 
 @order_router.post("")
@@ -114,8 +124,10 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
 async def get_status(order_id: int, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         status = await conn.fetchrow(
-            "SELECT status from twiggy.orders \
-            WHERE user_id = $1 AND id = $2", token["user_id"], order_id
+            "SELECT o.id AS order_id, o.status, c.prep_minutes + c.travel_minutes AS eta_minutes \
+            FROM twiggy.orders o \
+            JOIN twiggy.confirmation c ON c.id = o.confirmation_id \
+            WHERE o.user_id = $1 AND o.id = $2", token["user_id"], order_id
         )
         if not status:
             raise HTTPException(
