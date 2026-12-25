@@ -4,6 +4,7 @@ from apis.routes.auth import get_current_user
 from apis.schema import Order, PlaceOrder
 from database_config.database import get_pool
 from core.eta import travel_minutes
+from core.simulator import advance_orders
 
 order_router = APIRouter(tags = ["order"])
 
@@ -123,6 +124,7 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
 @order_router.get("/{order_id}")
 async def get_status(order_id: int, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
+        await advance_orders(conn, token["user_id"])
         status = await conn.fetchrow(
             "SELECT o.id AS order_id, o.status, c.prep_minutes + c.travel_minutes AS eta_minutes \
             FROM twiggy.orders o \
@@ -140,10 +142,11 @@ async def get_status(order_id: int, token = Depends(get_current_user)):
 async def cancel_order(order_id: int, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         async with conn.transaction():
+            await advance_orders(conn, token["user_id"])
             cancelled = await conn.fetchrow(
                 "UPDATE twiggy.orders \
                 SET status = 'CANCELLED' \
-                WHERE user_id = $1 AND id = $2 AND status IN ('PLACED', 'ACCEPTED') \
+                WHERE user_id = $1 AND id = $2 AND status IN ('PLACED', 'ACCEPTED', 'PREPARING') \
                 RETURNING id AS order_id, status", token["user_id"], order_id
             )
             if cancelled:
