@@ -1,5 +1,6 @@
 from apis.schema import Cart
 from apis.routes.auth import get_current_user
+from core.suitability import unsuitable_reason
 from database_config.database import get_pool
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -42,24 +43,12 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
                     status_code = 409,
                     detail = "Restaurant is closed"
                 )
-            unsafe = set(user["allergens"]) & set(restaurant["allergens"])
-            if unsafe:
+
+            reason = unsuitable_reason(user, restaurant)
+            if reason:
                 raise HTTPException(
                     status_code = 409,
-                    detail = f"Dish contains your allergens: {', '.join(sorted(unsafe))}"
-                )
-
-            allowed = {
-                "veg": restaurant["veg_type"] == "veg",
-                "jain": restaurant["jain_friendly"],
-                "eggetarian": restaurant["veg_type"] in ("veg", "egg"),
-                "nonveg": True
-            }
-
-            if not allowed[user["diet"]]:
-                raise HTTPException(
-                    status_code = 409,
-                    detail = f"Dish does not match your {user['diet']} diet"
+                    detail = reason
                 )
 
             quantity = await conn.fetchval(
