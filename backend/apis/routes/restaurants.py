@@ -8,7 +8,20 @@ from database_config.database import get_pool
 
 restaurant_router = APIRouter(tags = ["restaurant"])
 
-@restaurant_router.get("")
+@restaurant_router.get(
+    "",
+    operation_id = "search_restaurants",
+    summary = "Find dishes the user can order, grouped by restaurant",
+    description = (
+        "Start here when the user wants food. Returns open restaurants in the user's city with their matching dishes. "
+        "Dishes that break the user's allergens or diet are already left out. All filters are optional; combine them. "
+        "Filters: cuisine; diet (only to narrow further, e.g. a nonveg user asking for veg food); "
+        "price = maximum price of one dish in rupees; rating = minimum restaurant rating, 0 to 5; "
+        "eta = maximum delivery time in minutes; min_spice = minimum spice level, 0 to 5 (use 3 or more for 'spicy'). "
+        "There is no search by dish name: look through the returned names. If nothing matches, relax a filter and tell the user. "
+        "`budget` in the result is the user's usual limit for a whole order. Follow it only if they did not mention a price."
+    )
+)
 async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         user = await conn.fetchrow(
@@ -51,7 +64,17 @@ async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], toke
         })
     return {"budget": user["budget"], "restaurants": list(restaurants.values())}
 
-@restaurant_router.get("/{restaurant_id}/menu")
+@restaurant_router.get(
+    "/{restaurant_id}/menu",
+    operation_id = "get_menu",
+    summary = "Get every dish of one restaurant",
+    description = (
+        "Use this to see a restaurant's full menu, or to explain why a dish is not suitable. "
+        "restaurant_id looks like R001 and comes from search_restaurants. "
+        "If `unsuitable_reason` is not null, the dish breaks the user's allergens or diet: do not offer it, "
+        "tell the user the reason and suggest another dish. Prices are in rupees, spice_level is 0 to 5."
+    )
+)
 async def get_menu(restaurant_id: str, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         user = await conn.fetchrow(

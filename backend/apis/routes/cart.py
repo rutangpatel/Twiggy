@@ -6,7 +6,19 @@ from fastapi import APIRouter, Depends, HTTPException
 
 cart_router = APIRouter(tags = ["cart"])
 
-@cart_router.post("")
+@cart_router.post(
+    "",
+    operation_id = "add_to_cart",
+    summary = "Add a dish to the user's cart",
+    description = (
+        "dish_id looks like D0001 and comes from search_restaurants or get_menu. "
+        "quantity is how many to ADD: if the dish is already in the cart, it is added to the current quantity. "
+        "To set an exact quantity instead, use update_cart. "
+        "The result shows the new quantity in the cart. "
+        "Refused if the dish has the user's allergen, breaks their diet, is in another city or the restaurant is closed. "
+        "If refused, do not retry the same dish: tell the user the reason and suggest another one."
+    )
+)
 async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         async with conn.transaction():
@@ -60,7 +72,16 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
             )
     return {"dish_id": cart.dish_id, "quantity": quantity}
 
-@cart_router.get("")
+@cart_router.get(
+    "",
+    operation_id = "view_cart",
+    summary = "See what is in the user's cart",
+    description = (
+        "Returns each dish with its dish_id, quantity and restaurant_id. An empty list means the cart is empty. "
+        "Use it to check quantities and to get the restaurant_id for preview_order. "
+        "It shows no prices: use preview_order for the total."
+    )
+)
 async def get_cart(token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         cart = await conn.fetch(
@@ -74,7 +95,17 @@ async def get_cart(token = Depends(get_current_user)):
         )
     return [dict(row) for row in cart]
 
-@cart_router.patch("")
+@cart_router.patch(
+    "",
+    operation_id = "update_cart",
+    summary = "Set the exact quantity of a dish already in the cart",
+    description = (
+        "Use this for requests like 'make it two' or 'one less'. "
+        "quantity is the NEW total for that dish, not the change: to go from 3 to 2, send 2. It must be at least 1. "
+        "To remove the dish completely, use remove_from_cart. "
+        "Fails if the dish is not in the cart; use add_to_cart for a new dish."
+    )
+)
 async def update_cart(cart: Cart, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         quantity = await conn.fetchval(
@@ -86,7 +117,16 @@ async def update_cart(cart: Cart, token = Depends(get_current_user)):
             raise HTTPException(status_code = 404, detail = "Dish not in cart")
     return {"dish_id": cart.dish_id, "quantity": quantity}
 
-@cart_router.delete("")
+@cart_router.delete(
+    "",
+    operation_id = "clear_cart",
+    summary = "Remove everything from the cart",
+    description = (
+        "Use this only when the user clearly asks to empty the cart or start over. "
+        "It removes the dishes of every restaurant and cannot be undone. "
+        "To remove one dish, use remove_from_cart."
+    )
+)
 async def clear_cart(token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         await conn.execute(
@@ -95,7 +135,16 @@ async def clear_cart(token = Depends(get_current_user)):
         )
     return {"cart":"cleared"}
 
-@cart_router.delete("/{dish_id}")
+@cart_router.delete(
+    "/{dish_id}",
+    operation_id = "remove_from_cart",
+    summary = "Remove one dish from the cart",
+    description = (
+        "Removes the dish completely, whatever its quantity. dish_id comes from view_cart. "
+        "To swap a dish, first find a suitable replacement, then remove the old dish and add the new one. "
+        "To only lower the quantity, use update_cart."
+    )
+)
 async def remove_from_cart(dish_id: str, token = Depends(get_current_user)):
     async with get_pool().acquire() as conn:
         removed = await conn.fetchval(

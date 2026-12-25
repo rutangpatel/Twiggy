@@ -35,7 +35,7 @@ class Cart(BaseModel):
     quantity: int = Field(gt = 0)
 
 class Order(BaseModel):
-    restaurant_id: str
+    restaurant_id: str | None = None
     max_total: int | None = Field(default = None, gt = 0)
 
 class PlaceOrder(BaseModel):
