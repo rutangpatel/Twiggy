@@ -1,9 +1,10 @@
 from fastapi import Depends, FastAPI
-from fastapi_mcp import AuthConfig, FastApiMCP
+from fastapi_mcp import AuthConfig
 from apis.routes.cart import cart_router
 from apis.routes.eval import eval_router
 from apis.routes.order import order_router
 from apis.routes.restaurants import restaurant_router
+from core.mcp_server import TwiggyMCP
 from database_config import database
 from contextlib import asynccontextmanager
 from apis.routes.auth import auth_router, get_current_user
@@ -23,7 +24,7 @@ app.include_router(order_router, prefix = "/api/order")
 app.include_router(eval_router, prefix = "/api/eval")
 app.include_router(restaurant_router, prefix = "/api/restaurants")
 
-mcp = FastApiMCP(
+mcp = TwiggyMCP(
     app,
     name = "Twiggy",
     include_tags = ["order", "restaurant", "cart"],

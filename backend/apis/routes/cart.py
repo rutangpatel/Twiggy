@@ -1,3 +1,4 @@
+from apis.response_model import CartClearedResponse, CartItem, CartRemovedResponse
 from apis.schema import Cart
 from apis.routes.auth import get_current_user
 from core.suitability import unsuitable_reason
@@ -9,6 +10,7 @@ cart_router = APIRouter(tags = ["cart"])
 @cart_router.post(
     "",
     operation_id = "add_to_cart",
+    response_model = Cart,
     summary = "Add a dish to the user's cart",
     description = (
         "dish_id looks like D0001 and comes from search_restaurants or get_menu. "
@@ -75,6 +77,7 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
 @cart_router.get(
     "",
     operation_id = "view_cart",
+    response_model = list[CartItem],
     summary = "See what is in the user's cart",
     description = (
         "Returns each dish with its dish_id, quantity and restaurant_id. An empty list means the cart is empty. "
@@ -98,6 +101,7 @@ async def get_cart(token = Depends(get_current_user)):
 @cart_router.patch(
     "",
     operation_id = "update_cart",
+    response_model = Cart,
     summary = "Set the exact quantity of a dish already in the cart",
     description = (
         "Use this for requests like 'make it two' or 'one less'. "
@@ -120,6 +124,7 @@ async def update_cart(cart: Cart, token = Depends(get_current_user)):
 @cart_router.delete(
     "",
     operation_id = "clear_cart",
+    response_model = CartClearedResponse,
     summary = "Remove everything from the cart",
     description = (
         "Use this only when the user clearly asks to empty the cart or start over. "
@@ -138,6 +143,7 @@ async def clear_cart(token = Depends(get_current_user)):
 @cart_router.delete(
     "/{dish_id}",
     operation_id = "remove_from_cart",
+    response_model = CartRemovedResponse,
     summary = "Remove one dish from the cart",
     description = (
         "Removes the dish completely, whatever its quantity. dish_id comes from view_cart. "

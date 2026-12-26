@@ -1,6 +1,7 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException
 from apis.routes.auth import get_current_user
+from apis.response_model import CancelOrderResponse, PlacedOrderResponse, PreviewResponse, TrackOrderResponse
 from apis.schema import Order, PlaceOrder
 from database_config.database import get_pool
 from core.eta import travel_minutes
@@ -11,6 +12,7 @@ order_router = APIRouter(tags = ["order"])
 @order_router.post(
     "/preview",
     operation_id = "preview_order",
+    response_model = PreviewResponse,
     summary = "Show the final order and get a confirmation_id",
     description = (
         "Always call this before place_order. It does not place an order. "
@@ -101,6 +103,7 @@ async def order_preview(order: Order = Order(), token = Depends(get_current_user
 @order_router.post(
     "",
     operation_id = "place_order",
+    response_model = PlacedOrderResponse,
     summary = "Place the order after the user says yes",
     description = (
         "Call this only after the user saw the preview and clearly agreed. "
@@ -176,6 +179,7 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
 @order_router.get(
     "/{order_id}",
     operation_id = "track_order",
+    response_model = TrackOrderResponse,
     summary = "Check the status of an order",
     description = (
         "order_id is the number returned by place_order. "
@@ -202,6 +206,7 @@ async def get_status(order_id: int, token = Depends(get_current_user)):
 @order_router.post(
     "/{order_id}/cancel",
     operation_id = "cancel_order",
+    response_model = CancelOrderResponse,
     summary = "Cancel an order",
     description = (
         "Call this only when the user asks to cancel. order_id is the number returned by place_order. "

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Annotated
 from apis.routes.auth import get_current_user
+from apis.response_model import MenuDish, SearchResponse
 from apis.schema import RestaurantFilter
 from core.eta import travel_minutes
 from core.suitability import unsuitable_reason
@@ -11,6 +12,7 @@ restaurant_router = APIRouter(tags = ["restaurant"])
 @restaurant_router.get(
     "",
     operation_id = "search_restaurants",
+    response_model = SearchResponse,
     summary = "Find dishes the user can order, grouped by restaurant",
     description = (
         "Start here when the user wants food. Returns open restaurants in the user's city with their matching dishes. "
@@ -67,6 +69,7 @@ async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], toke
 @restaurant_router.get(
     "/{restaurant_id}/menu",
     operation_id = "get_menu",
+    response_model = list[MenuDish],
     summary = "Get every dish of one restaurant",
     description = (
         "Use this to see a restaurant's full menu, or to explain why a dish is not suitable. "
