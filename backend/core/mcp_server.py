@@ -16,9 +16,14 @@ class TwiggyMCP(FastApiMCP):
             if schema["type"] == "array":
                 schema = {"type": "object", "properties": {"result": schema}, "required": ["result"]}
             tool.outputSchema = schema
+            # The library adds a "type" that contradicts "can be null", so strict clients reject empty filters
+            for prop in tool.inputSchema["properties"].values():
+                if "anyOf" in prop:
+                    prop.pop("type", None)
             tool.description = tool.description.split("\n\n### Responses:")[0]
 
     async def _execute_api_tool(self, *args, **kwargs):
+        kwargs["arguments"] = {k: v for k, v in (kwargs["arguments"] or {}).items() if v is not None}
         content = await super()._execute_api_tool(*args, **kwargs)
         data = json.loads(content[0].text)
         return content, {"result": data} if isinstance(data, list) else data

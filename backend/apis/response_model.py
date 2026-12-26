@@ -20,6 +20,7 @@ class RestaurantMatch(BaseModel):
     cuisine: Cuisine
     rating: float
     dishes: list[DishMatch]
+    total_matches: int
 
 class SearchResponse(BaseModel):
     budget: int
