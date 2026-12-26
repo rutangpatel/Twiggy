@@ -21,6 +21,7 @@ restaurant_router = APIRouter(tags = ["restaurant"])
         "price = maximum price of one dish in rupees; rating = minimum restaurant rating, 0 to 5; "
         "eta = maximum delivery time in minutes; min_spice = minimum spice level, 0 to 5 (use 3 or more for 'spicy'). "
         "There is no search by dish name: look through the returned names. If nothing matches, relax a filter and tell the user. "
+        "Shows at most 5 dishes per restaurant, best rated first. If total_matches is higher, use get_menu to see the rest. "
         "`budget` in the result is the user's usual limit for a whole order. Follow it only if they did not mention a price."
     )
 )
@@ -57,13 +58,14 @@ async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], toke
             continue
         restaurant = restaurants.setdefault(row["restaurant_id"], {
             "restaurant_id": row["restaurant_id"], "name": row["restaurant_name"],
-            "cuisine": row["cuisine"], "rating": row["restaurant_rating"], "dishes": []
+            "cuisine": row["cuisine"], "rating": row["restaurant_rating"], "dishes": [], "total_matches": 0
         })
-
-        restaurant["dishes"].append({
-            "dish_id": row["dish_id"], "name": row["name"], "price": row["price"],
-            "spice_level": row["spice_level"], "rating": row["rating"], "eta_minutes": eta
-        })
+        restaurant["total_matches"] += 1
+        if len(restaurant["dishes"]) < 5:
+            restaurant["dishes"].append({
+                "dish_id": row["dish_id"], "name": row["name"], "price": row["price"],
+                "spice_level": row["spice_level"], "rating": row["rating"], "eta_minutes": eta
+            })
     return {"budget": user["budget"], "restaurants": list(restaurants.values())}
 
 @restaurant_router.get(

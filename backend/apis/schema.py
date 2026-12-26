@@ -49,3 +49,7 @@ class RestaurantFilter(BaseModel):
     rating: float | None = Field(default = None, ge = 0, le = 5)
     eta: int | None = Field(default = None, gt = 0)
     min_spice: int | None = Field(default = None, ge = 0, le = 5)
+
+class Chat(BaseModel):
+    chat_id: UUID
+    prompt: str = Field(min_length = 1, max_length = 2000)
