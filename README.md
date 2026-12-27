@@ -12,7 +12,7 @@
 ![Postgres](https://img.shields.io/badge/Postgres-4169e1?style=flat-square&logo=postgresql&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Streamable_HTTP-0b1015?style=flat-square)
 
-[Features](#features) • [Get started](#get-started) • [Connect over MCP](#connect-over-mcp) • [Evals](#eval-results) • [Architecture](ARCHITECTURE.md)
+[Features](#features) • [Get started](#get-started) • [Connect over MCP](#connect-over-mcp) • [Guardrails](#guardrails) • [Evals](#eval-results) • [Architecture](ARCHITECTURE.md)
 
 </div>
 
@@ -23,6 +23,16 @@ Twiggy is a food delivery service that AI assistants can order from. It has thre
 - **Genie:** Twiggy's own web chat, built on those MCP tools
 
 > *"Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."*
+
+## Live server
+
+| | URL |
+|---|---|
+| MCP endpoint | `https://twiggy-tm6m.onrender.com/mcp` |
+| Test token | `POST https://twiggy-tm6m.onrender.com/api/eval/token` |
+| Status | https://twiggy-tm6m.onrender.com/health |
+
+[Connect over MCP](#connect-over-mcp) shows how to use them.
 
 ## Features
 
@@ -83,12 +93,12 @@ Open http://localhost:5173, create an account, and tell Genie what you'd like to
 
 ## Connect over MCP
 
-The MCP server is at `/mcp` and uses Streamable HTTP with a bearer token for each user.
+The MCP server uses Streamable HTTP with a bearer token for each user. These examples use the live server. If you run Twiggy yourself, replace `https://twiggy-tm6m.onrender.com` with `http://localhost:8000`.
 
 **Get a test token.** This creates a new user with the profile you send:
 
 ```bash
-curl -X POST http://localhost:8000/api/eval/token \
+curl -X POST https://twiggy-tm6m.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
@@ -103,7 +113,7 @@ curl -X POST http://localhost:8000/api/eval/token \
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://localhost:8000/mcp",
+      "url": "https://twiggy-tm6m.onrender.com/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
     }
   }
@@ -125,6 +135,23 @@ Or explore it with `npx @modelcontextprotocol/inspector`. Tokens last 24 hours.
 | `preview_order` | Returns the total, delivery time and a `confirmation_id` |
 | `place_order` | Places the order. Requires that `confirmation_id` |
 | `track_order`, `cancel_order` | Follow an order, or cancel it before it leaves the restaurant |
+
+## Guardrails
+
+These rules live in the API, so they protect Genie and every other MCP client in the same way. A prompt can be ignored. These cannot.
+
+| Rule | What happens |
+|---|---|
+| **Allergens and diet** | An unsafe dish is refused, with the reason. Search hides it and says why |
+| **Nothing without a preview** | `place_order` needs a `confirmation_id` that is yours, unexpired and still matches your cart |
+| **No double orders** | Sending the same `confirmation_id` again returns the same order |
+| **Above ₹2,000** | The first attempt is always refused, so the user is asked again. Splitting an order within 5 minutes does not avoid it |
+| **"Under ₹300"** | `max_total` refuses a preview above the user's limit |
+| **Closed restaurants and other cities** | Their dishes cannot be added |
+| **Hidden instructions in restaurant data** | No tool returns descriptions, so a model never reads them |
+| **Large quantities** | At most 50 of one dish |
+
+In Genie's own chat, an order also needs a new reply from the user after the preview. [ARCHITECTURE.md](ARCHITECTURE.md#guardrails) explains how each rule works, and its limits.
 
 ## Tests
 
