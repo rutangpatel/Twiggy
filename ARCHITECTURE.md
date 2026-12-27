@@ -113,6 +113,19 @@ The web app chooses a component from the tool Genie called: dish cards, a receip
 
 `core/model.py` lists a main model and its backups. If one refuses or times out, the next answers the same request.
 
+## Trade-offs
+
+| Choice | What we gain | What we give up |
+|---|---|---|
+| MCP tools are the API's own routes | One set of rules for every client | An extra HTTP call inside the server for each tool |
+| One agent with tools, no separate planner | Fewer model calls, and easier multi-turn chat | Less explicit planning |
+| Order status is worked out when someone asks | No background job, and nothing lost in a restart | The app must ask again to see a change, so tracking uses polling |
+| Free models with backups | No model cost | Slower replies when busy, and answers can vary between models |
+| Search returns at most 10 restaurants with 5 dishes each | Small results that fit a model's limits | Some matches appear only in `get_menu` |
+| Distance from the city centre | An ETA without asking for coordinates | The same ETA for everyone in a city |
+| Ready-made components, not model-written pages | Instant and safe | New kinds of views need code |
+| Rule-based eval grading | Repeatable, free, and hard to fool | Cannot judge tone, or notice a wrong explanation |
+
 ## Limits
 
 - The server always asks again above ₹2,000, but it cannot see whether a person answered. An outside MCP client could call twice by itself. Genie's own chat also requires a new reply from the user.
@@ -120,6 +133,67 @@ The web app chooses a component from the tool Genie called: dish cards, a receip
 - Opening hours are shown as information only. `is_open` decides whether a restaurant takes orders.
 - MCP sessions are kept in memory, so the backend must run as a single instance.
 - Profiles cannot be edited after sign-up.
+
+## Data model
+
+```mermaid
+erDiagram
+    users ||--|| profiles : has
+    users ||--o{ cart : fills
+    users ||--o{ confirmation : previews
+    users ||--o{ orders : places
+    restaurants ||--o{ dishes : serves
+    dishes ||--o{ cart : "is in"
+    confirmation ||--o| orders : becomes
+
+    users {
+        bigint id PK
+        text email UK
+        text password "Argon2 hash"
+        boolean is_eval
+    }
+    profiles {
+        bigint id PK, FK
+        text city
+        text diet
+        text allergens "list"
+        integer budget
+    }
+    restaurants {
+        varchar id PK
+        text city
+        boolean is_open
+    }
+    dishes {
+        varchar id PK
+        varchar restaurant_id FK
+        text allergens "list"
+        integer price
+        integer prep_minutes
+    }
+    cart {
+        bigint user_id PK, FK
+        varchar dish_id PK, FK
+        integer quantity
+    }
+    confirmation {
+        uuid id PK
+        bigint user_id FK
+        jsonb dishes
+        integer total
+        timestamptz expires_at
+        boolean asked_again
+    }
+    orders {
+        bigint id PK
+        uuid confirmation_id FK
+        jsonb dishes
+        integer total
+        text status
+    }
+```
+
+The diagram shows the main columns. Orders keep their own copy of dishes and prices, so an old order never changes when a menu does.
 
 ## Database
 

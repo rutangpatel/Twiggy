@@ -12,7 +12,7 @@
 ![Postgres](https://img.shields.io/badge/Postgres-4169e1?style=flat-square&logo=postgresql&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-Streamable_HTTP-0b1015?style=flat-square)
 
-[Features](#features) • [Get started](#get-started) • [Connect over MCP](#connect-over-mcp) • [Guardrails](#guardrails) • [Evals](#eval-results) • [Architecture](ARCHITECTURE.md)
+[Features](#features) • [Get started](#get-started) • [Connect over MCP](#connect-over-mcp) • [Guardrails](#guardrails) • [Status](#feature-status) • [Evals](#eval-results) • [Architecture](ARCHITECTURE.md)
 
 </div>
 
@@ -34,6 +34,11 @@ Twiggy is a food delivery service that AI assistants can order from. It has thre
 
 [Connect over MCP](#connect-over-mcp) shows how to use them.
 
+### Test logins
+
+- **MCP and automated tests:** request a token as shown in [Connect over MCP](#connect-over-mcp). Each request creates a new user with the profile you send.
+- **Web app:** choose **Create an account**. Any email address works, and no verification is needed.
+
 ## Features
 
 - **Safe by design.** Dishes that contain your allergens or break your diet are refused by the API, not just by the prompt.
@@ -42,6 +47,22 @@ Twiggy is a food delivery service that AI assistants can order from. It has thre
 - **An interface that follows the chat.** Dish cards, a receipt and a live order tracker appear as Genie uses its tools.
 - **Nothing hidden.** Every tool call is shown in the chat, with its inputs and result.
 - **Keeps working when a model is busy.** Genie switches to a backup model by itself.
+
+## Feature status
+
+| Requirement | Status | Notes |
+|---|---|---|
+| **M1** Auth and profile | Done | A profile is set at sign-up and cannot be edited later |
+| **M2** Commerce API | Done | Search, menus, carts, and the full order lifecycle |
+| **M3** MCP server | Done | The 8 required tools and 3 more for editing the cart, with typed inputs and outputs |
+| **M4** Genie agent | Done | Multi-turn chat, clarifying questions, and a preview before every order |
+| **M5** Guardrails in code | Done | See [Guardrails](#guardrails) |
+| **M6** Evals | Done | 25 sample requests. See [results](#eval-results) |
+| **G1** Streaming and tool trace | Done | |
+| **G2** Preference memory | Partly | Remembers preferences you state, but does not learn from past orders |
+| **G3** Live order tracking | Partly | The tracker updates every 3 seconds by polling, not by server push |
+| **Bonus** Hinglish | Partly | Genie is told to answer Hinglish in Hinglish. The evals do not cover it |
+| **Bonus** Voice, group orders, suggestions by time or weather | Not built | |
 
 ## Get started
 
@@ -177,6 +198,27 @@ Every conversation is saved in `backend/evals_results.json`.
 > **What the evals taught us.** In the first run, Genie passed 11 of 13. Asked for paneer biryani in Pune, where nobody sells it, it got an empty search result and asked a confused question. Search now says *why* a result is empty, and it can look up dishes by name. That request also needed a fairer grading rule: Genie passes if it asks what to do instead of quietly choosing another dish.
 >
 > **Still open.** For "Chinese food, I am allergic to soy" in Pune and Chennai, Genie avoids unsafe dishes but says there are no Chinese restaurants. In fact, every suitable dish there contains soy.
+
+## AI usage log
+
+This project was built with an AI coding assistant, Claude Code. This is how the work was shared.
+
+| Part | How AI was used |
+|---|---|
+| Auth, cart and order routes | I wrote them step by step. AI explained concepts, reviewed each version, suggested code that I adopted, and tested it |
+| Database | I designed and created the tables. AI suggested changes, such as the confirmation table, and helped me with the script that loads the dataset, which it generated |
+| Search, ETA and simulator | AI suggested the queries and formulas. I added them, chose the library for distances and set the cancellation rule |
+| MCP server | I set it up. AI helped me with the tool descriptions and the class that adds output schemas, and generated most of that code |
+| Genie | I started the graph and the models. AI helped me with the prompt, the chat route and the check that waits for a yes, and generated most of that code |
+| Web app | I chose React and Vite, the look, login with an HttpOnly cookie instead of a token in the browser's storage, and dishes, receipts and tracking shown as cards in the chat. AI helped me build it and generated the code from those directions. I know how it works and why |
+| Evals | I wrote the script and the grading rules. AI reviewed it, suggested changes and wrote one early rule that judged a correct answer as wrong, which I corrected |
+| README and ARCHITECTURE | AI helped me by drafting them from the code. I reviewed them |
+
+**Decisions I made:** one order per restaurant with a shared cart, asking again above ₹2,000 within a 5-minute window, cancelling until the food leaves the restaurant, free models with backups, and an HttpOnly cookie for the web app.
+
+**Where AI was wrong:** it turned off a model setting that some providers require, which crashed an eval run. Its first grading rule for "10 paneer biryanis" also failed a correct answer twice, because it matched exact words. We changed the rule to check what Genie did.
+
+The running product also uses language models. They are listed in `backend/core/model.py`.
 
 <!-- EVAL RESULTS: written by backend/evals.py, do not edit below -->
 
