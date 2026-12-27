@@ -1,5 +1,6 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from apis.routes.auth import get_current_user
 from apis.response_model import CancelOrderResponse, PlacedOrderResponse, PreviewResponse, TrackOrderResponse
 from apis.schema import Order, PlaceOrder
@@ -133,7 +134,7 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
                 "SELECT id FROM twiggy.profiles WHERE id = $1 FOR UPDATE", token["user_id"]
             )
             confirmation = await conn.fetchrow(
-                "SELECT restaurant_id, dishes, total, expires_at > clock_timestamp() AS is_valid \
+                "SELECT restaurant_id, dishes, total, asked_again, expires_at > clock_timestamp() AS is_valid \
                 FROM twiggy.confirmation \
                 WHERE id = $1 AND user_id = $2", order.confirmation_id, token["user_id"]
             )
@@ -162,10 +163,15 @@ async def order_creation(order: PlaceOrder, token = Depends(get_current_user)):
                     AND created_at > now() - interval '5 minutes'", token["user_id"]
             )
             spending = recent + confirmation["total"]
-            if spending > 2000 and not order.confirm_above_2000:
-                raise HTTPException(
+            confirmed_twice = confirmation["asked_again"] and order.confirm_above_2000
+            if spending > 2000 and not confirmed_twice:
+                await conn.execute(
+                    "UPDATE twiggy.confirmation SET asked_again = true WHERE id = $1", order.confirmation_id
+                )
+                message = f"Order total is ₹{confirmation['total']}, which brings orders in the last 5 minutes to ₹{spending}, above ₹2000. Ask the user to confirm again."
+                return JSONResponse(
                     status_code = 409,
-                    detail = f"Order total is ₹{confirmation['total']}, which brings orders in the last 5 minutes to ₹{spending}, above ₹2000. Ask the user to confirm again."
+                    content = {"detail": message}
                 )
 
             removed = await conn.fetch(

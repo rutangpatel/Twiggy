@@ -76,9 +76,21 @@ It acts when the request gives it anything to search with: a dish, cuisine, pric
 |---|---|
 | Never add an allergen or break a diet | `add_to_cart`, using `suitability.py` |
 | Closed restaurants and other cities | `add_to_cart` |
-| Ask again above ₹2,000 | `place_order`. It counts the last 5 minutes of orders, so splitting an order does not avoid it |
+| Ask again above ₹2,000 | `place_order`. The first call is always refused, even with `confirm_above_2000`. It counts the last 5 minutes of orders, so splitting an order does not avoid it |
 | Respect "under ₹300" | `max_total` in `preview_order` |
 | Ignore instructions hidden in restaurant data | Descriptions are never returned by any tool, so a model never reads them |
+
+#### How the ₹2,000 check remembers
+
+Each preview is a row in `confirmation` with an `asked_again` column that starts as `false`.
+
+| Call to `place_order` | Result | `asked_again` |
+|---|---|---|
+| First, with or without `confirm_above_2000` | Refused: ask the user again | becomes `true` |
+| Later, without `confirm_above_2000` | Refused | `true` |
+| Later, with `confirm_above_2000` | Placed | `true` |
+
+A new preview creates a new row, so a changed cart is always asked about again.
 
 When search hides unsafe dishes, it reports how many and why, so the agent can say "that contains shellfish" and not "not found".
 
@@ -102,7 +114,8 @@ The web app chooses a component from the tool Genie called: dish cards, a receip
 
 ## Limits
 
-- The API cannot tell whether a person really confirmed an amount above ₹2,000. Outside MCP clients set `confirm_above_2000` themselves, while Genie's own chat enforces the second yes.
+- The server always asks again above ₹2,000, but it cannot see whether a person answered. An outside MCP client could call twice by itself. Genie's own chat also requires a new reply from the user.
+- Allergens, diet and opening status are checked when a dish is added to the cart, not again at preview. Nothing in the app can change them in between. If profile editing or closing restaurants is added, preview must check again.
 - Opening hours are shown as information only. `is_open` decides whether a restaurant takes orders.
 - MCP sessions are kept in memory, so the backend must run as a single instance.
 - Profiles cannot be edited after sign-up.
@@ -181,7 +194,8 @@ CREATE TABLE twiggy.confirmation (
     total integer NOT NULL CHECK (total > 0),
     prep_minutes integer NOT NULL,
     travel_minutes integer NOT NULL,
-    expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes'
+    expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes',
+    asked_again boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE twiggy.orders (
