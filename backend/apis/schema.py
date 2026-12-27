@@ -43,6 +43,7 @@ class PlaceOrder(BaseModel):
     confirm_above_2000: bool = False
 
 class RestaurantFilter(BaseModel):
+    name: str | None = Field(default = None, min_length = 2, max_length = 50)
     cuisine: Cuisine | None = None
     diet: Diet | None = None
     price: int | None = Field(default = None, gt = 0)

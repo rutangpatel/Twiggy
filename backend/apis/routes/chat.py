@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage, ToolMessage
+from openrouter.errors import TooManyRequestsResponseError
 from apis.graph import build_graph
 from apis.routes.auth import get_current_user
 from apis.schema import Chat
@@ -19,6 +20,8 @@ async def stream_reply(body, token, profile, state):
         "configurable": {"thread_id": f"{token['user_id']}:{body.chat_id}"},
         "recursion_limit": 25
     }
+    input_tokens = 0
+    output_tokens = 0
     try:
         graph = await build_graph(token, profile, state.checkpointer, state.store)
         messages = [HumanMessage(body.prompt)]
@@ -42,9 +45,15 @@ async def stream_reply(body, token, profile, state):
                     if message.type == "tool":
                         yield event("tool_result", id = message.tool_call_id, name = message.name, ok = message.status == "success", result = message.text)
                     else:
+                        if message.usage_metadata:
+                            input_tokens += message.usage_metadata["input_tokens"]
+                            output_tokens += message.usage_metadata["output_tokens"]
                         for call in message.tool_calls:
                             yield event("tool_call", id = call["id"], name = call["name"], args = call["args"])
-        yield event("done")
+        yield event("done", input_tokens = input_tokens, output_tokens = output_tokens)
+    except TooManyRequestsResponseError:
+        logger.warning("Model rate limit reached")
+        yield event("error", text = "Genie is busy right now. Please try again in a minute.", busy = True)
     except Exception:
         logger.exception("Chat failed")
         yield event("error", text = "Something went wrong. Please try again.")
