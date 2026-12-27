@@ -1,3 +1,4 @@
+import os
 from fastapi import Depends, FastAPI
 from fastapi_mcp import AuthConfig
 from psycopg.rows import dict_row
@@ -32,7 +33,13 @@ async def lifespan(app: FastAPI):
     finally:
         await database.disconnect()
 
-app = FastAPI(lifespan = lifespan)
+on_render = os.environ.get("RENDER") is not None
+
+if on_render:
+    app = FastAPI(lifespan = lifespan, docs_url = None, redoc_url = None, openapi_url = None)
+else:
+    app = FastAPI(lifespan = lifespan)
+
 app.include_router(auth_router, prefix = "/api/auth")
 app.include_router(cart_router, prefix = "/api/cart")
 app.include_router(order_router, prefix = "/api/order")
