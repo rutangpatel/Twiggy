@@ -24,6 +24,8 @@ class RestaurantMatch(BaseModel):
 
 class SearchResponse(BaseModel):
     budget: int
+    left_out: dict[str, int]
+    note: str | None
     restaurants: list[RestaurantMatch]
 
 class MenuDish(BaseModel):

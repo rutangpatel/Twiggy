@@ -17,11 +17,12 @@ restaurant_router = APIRouter(tags = ["restaurant"])
     description = (
         "Start here when the user wants food. Returns open restaurants in the user's city with their matching dishes. "
         "Dishes that break the user's allergens or diet are already left out. All filters are optional; combine them. "
-        "Filters: cuisine; diet (only to narrow further, e.g. a nonveg user asking for veg food); "
+        "Filters: name = part of a dish or restaurant name, always use it when the user names one (biryani, fried rice, Spice House); cuisine; diet (only to narrow further, e.g. a nonveg user asking for veg food); "
         "price = maximum price of one dish in rupees; rating = minimum restaurant rating, 0 to 5; "
         "eta = maximum delivery time in minutes; min_spice = minimum spice level, 0 to 5 (use 3 or more for 'spicy'). "
-        "There is no search by dish name: look through the returned names. If nothing matches, relax a filter and tell the user. "
-        "Shows at most 5 dishes per restaurant, best rated first. If total_matches is higher, use get_menu to see the rest. "
+        "If nothing matches, relax a filter and tell the user. "
+        "`left_out` counts matching dishes that were hidden, with the reason. If what the user asked for is there, tell them that reason. "
+        "Shows the 10 best rated restaurants with at most 5 dishes each. If total_matches is higher, use get_menu to see the rest. "
         "`budget` in the result is the user's usual limit for a whole order. Follow it only if they did not mention a price."
     )
 )
@@ -44,15 +45,19 @@ async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], toke
                 AND ($3::int IS NULL OR d.price <= $3)\
                 AND ($4::float8 IS NULL OR r.rating >= $4) \
                 AND ($5::int IS NULL OR d.spice_level >= $5) \
+                AND ($6::text IS NULL OR d.name ILIKE '%' || $6 || '%' OR r.name ILIKE '%' || $6 || '%') \
             ORDER BY r.rating DESC, r.id, d.rating DESC, d.id",
-            user["city"], filters.cuisine, filters.price, filters.rating, filters.min_spice
+            user["city"], filters.cuisine, filters.price, filters.rating, filters.min_spice, filters.name
         )
     restaurants = {}
+    left_out = {}
     for row in rows:
         eta = row["prep_minutes"] + travel_minutes(row["city"], row["lat"], row["lng"])
         if filters.eta and filters.eta < eta:
             continue
-        if unsuitable_reason(user, row):
+        reason = unsuitable_reason(user, row)
+        if reason:
+            left_out[reason] = left_out.get(reason, 0) + 1
             continue
         if filters.diet and unsuitable_reason({"diet": filters.diet, "allergens": []}, row):
             continue
@@ -66,7 +71,17 @@ async def search_restaurants(filters: Annotated[RestaurantFilter, Query()], toke
                 "dish_id": row["dish_id"], "name": row["name"], "price": row["price"],
                 "spice_level": row["spice_level"], "rating": row["rating"], "eta_minutes": eta
             })
-    return {"budget": user["budget"], "restaurants": list(restaurants.values())}
+    note = None
+    if left_out and not restaurants:
+        note = "These dishes exist but are not safe for this user. Tell them the reason, then search for something similar."
+    elif not restaurants:
+        note = f"Nothing in {user['city']} matches. Tell the user it is not available, then search again with fewer filters and offer the closest dish."
+    return {
+        "budget": user["budget"],
+        "left_out": left_out,
+        "note": note,
+        "restaurants": list(restaurants.values())[:10]
+    }
 
 @restaurant_router.get(
     "/{restaurant_id}/menu",

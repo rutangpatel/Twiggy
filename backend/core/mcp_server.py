@@ -26,4 +26,5 @@ class TwiggyMCP(FastApiMCP):
         kwargs["arguments"] = {k: v for k, v in (kwargs["arguments"] or {}).items() if v is not None}
         content = await super()._execute_api_tool(*args, **kwargs)
         data = json.loads(content[0].text)
+        content[0].text = json.dumps(data, ensure_ascii = False, separators = (",", ":"))
         return content, {"result": data} if isinstance(data, list) else data
