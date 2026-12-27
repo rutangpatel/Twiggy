@@ -76,6 +76,7 @@ It acts when the request gives it anything to search with: a dish, cuisine, pric
 |---|---|
 | Never add an allergen or break a diet | `add_to_cart`, using `suitability.py` |
 | Closed restaurants and other cities | `add_to_cart` |
+| At most 50 of one dish | `add_to_cart` and `update_cart`. The limit covers the total in the cart, not each request |
 | Ask again above ₹2,000 | `place_order`. The first call is always refused, even with `confirm_above_2000`. It counts the last 5 minutes of orders, so splitting an order does not avoid it |
 | Respect "under ₹300" | `max_total` in `preview_order` |
 | Ignore instructions hidden in restaurant data | Descriptions are never returned by any tool, so a model never reads them |

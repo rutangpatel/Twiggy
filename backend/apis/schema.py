@@ -32,7 +32,7 @@ class LoginModel(BaseModel):
 
 class Cart(BaseModel):
     dish_id: str
-    quantity: int = Field(gt = 0)
+    quantity: int = Field(gt = 0, le = 50)
 
 class Order(BaseModel):
     restaurant_id: str | None = None

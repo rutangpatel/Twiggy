@@ -70,8 +70,14 @@ async def add_to_cart(cart: Cart, token = Depends(get_current_user)):
                 VALUES($1, $2, $3, $4) \
                 ON CONFLICT (user_id, dish_id) \
                 DO UPDATE SET quantity = cart.quantity + EXCLUDED.quantity \
+                WHERE cart.quantity + EXCLUDED.quantity <= 50 \
                 RETURNING quantity", token["user_id"], cart.dish_id, cart.quantity, restaurant["id"]
             )
+            if quantity is None:
+                raise HTTPException(
+                    status_code = 409,
+                    detail = "You can order at most 50 of one dish"
+                )
     return {"dish_id": cart.dish_id, "quantity": quantity}
 
 @cart_router.get(
